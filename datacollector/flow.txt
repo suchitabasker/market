@@ -1,0 +1,34 @@
+Option 1:
+    STRONG BUY
+    Open: 9:15
+    1) Gift Nifty is UP : https://appfeeds.moneycontrol.com/jsonapi/market/indices&format=json&ind_id=in;gsx
+        GIFT NIFTY > 0.25%
+    2) Crude price is DOWN:
+    3) Nifty Closed DOWN
+    4) FII > 0 and (FII + DII) > 0
+
+
+Option 2:
+    BUY
+    Open: 9:15
+    1) Gift Nifty is UP
+    2) Crude price is DOWN:
+    3) Nifty Closed UP
+    4) FII > 0 and (FII + DII) > 0
+
+https://priceapi.moneycontrol.com/technicalCompanyData/globalMarket/getGlobalIndicesListingData?view=overview&deviceType=W
+https://priceapi.moneycontrol.com/technicalCompanyData/globalMarket/getCommodityListingData?view=overview&deviceType=W
+
+Please write the code to identify the trends based on the given conditions:
+Get the value to identify the trends
+1) get the current value GIFT NIFTY from global_indices, if value is positive then trend is UP else DOWN
+2) get the current value of crude price from commodity_listing, if value is negative then trend is UP else DOWN
+3) get the current value of fii_dii_data for FII and DII, if FII > 0 and (FII + DII) > 0 then trend is UP else DOWN
+
+
+Trend 3:
+Compare the GIFT NIFTY trend, every 15 min
+if changes is > .15%
+    STRONG BUY
+ELSE
+    BUY
