@@ -28,6 +28,9 @@ public class GlobalIndex {
     private BigDecimal change;
 
     private BigDecimal percentageChange;
+    private BigDecimal high;
+    private BigDecimal low;
+    private BigDecimal open;
 
     private LocalDateTime lastUpdatedTime;
 

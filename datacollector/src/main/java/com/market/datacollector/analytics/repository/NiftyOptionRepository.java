@@ -1,9 +1,12 @@
 package com.market.datacollector.analytics.repository;
 
 import com.market.datacollector.analytics.dto.OptionDataSummary;
+import com.market.datacollector.analytics.dto.OptionDataSummaryDto;
 import com.market.datacollector.nse.repository.entity.BankNiftyOptionHistoricalDataEntity;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.NativeQuery;
 import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDate;
@@ -28,4 +31,24 @@ public interface NiftyOptionRepository extends JpaRepository<BankNiftyOptionHist
         option_type DESC
         """, nativeQuery = true)
     List<OptionDataSummary> fetchOptionData(LocalDate expiryDate, LocalDate tradeDate);
+
+    @NativeQuery(value = """
+            SELECT 
+                option_type, 
+                SUM(open_interest) AS total_open_interest,  
+                trade_time AS trade_time_minute
+            FROM 
+                bank_nifty_option_historical_data
+            WHERE 
+                identifier LIKE 'OPTIDXNIFTY%'
+                AND trade_date = :tradeDate
+                AND trade_time BETWEEN (LOCALTIME - INTERVAL '1 minute') AND LOCALTIME
+                AND expiry_date = :expiryDate
+            GROUP BY 
+                option_type, trade_time, option_type 
+            ORDER BY trade_time_minute DESC, option_type 
+            limit 2
+        """)
+    List<OptionDataSummaryDto> findOptionDataByTradeAndExpiryDate(@Param("tradeDate") LocalDate tradeDate, @Param("expiryDate") LocalDate expiryDate);
+
 }

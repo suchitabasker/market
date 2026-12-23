@@ -15,9 +15,6 @@ public interface GlobalIndexRepository extends JpaRepository<GlobalIndex, Long> 
     @Query("SELECT g FROM GlobalIndex g WHERE g.indexName = :indexName order by createdDate desc limit 1" )
     Optional<GlobalIndex> findFirstByIndexName(@Param("indexName") String indexName);
 
-    @Query("SELECT g FROM GlobalIndex g WHERE g.indexName = :indexName AND g.lastUpdatedTime >= :startTime ORDER BY g.lastUpdatedTime DESC")
-    List<GlobalIndex> findRecentByIndexName(@Param("indexName") String indexName, @Param("startTime") LocalDateTime startTime);
-
-    @Query("SELECT g FROM GlobalIndex g WHERE g.indexName = :indexName AND g.lastUpdatedTime <= :time ORDER BY g.lastUpdatedTime DESC")
+    @Query("SELECT g FROM GlobalIndex g WHERE g.indexName = :indexName AND g.lastUpdatedTime <= :time ORDER BY g.lastUpdatedTime DESC LIMIT 1")
     Optional<GlobalIndex> findFirstByIndexNameAndLastUpdatedTime(@Param("indexName") String indexName, @Param("time") LocalDateTime time);
 }

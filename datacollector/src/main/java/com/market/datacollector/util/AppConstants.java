@@ -18,5 +18,7 @@ public class AppConstants {
         return UUID.randomUUID();
     }
 
+    public static final String URL_NSE_INDEX = "https://www.nseindia.in/api/NextApi/apiClient?functionName=getIndexData&&type=All";
+
 
 }

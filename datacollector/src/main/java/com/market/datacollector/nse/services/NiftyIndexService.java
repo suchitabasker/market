@@ -4,7 +4,9 @@ import com.market.datacollector.nse.repository.entity.BankNiftyOptionHistoricalD
 import com.market.datacollector.nse.repository.services.BankNiftyOptionHistoricalDataRepository;
 import com.market.datacollector.nse.response.NseIndexOptionResponse;
 import com.market.datacollector.nse.response.model.OptionData;
+import com.market.datacollector.trend.Trend;
 import com.market.datacollector.util.AppConstants;
+import com.market.datacollector.util.DateUtil;
 import com.market.datacollector.util.mapper.BankNiftyOptionHistoricalDataMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -42,6 +44,7 @@ public class NiftyIndexService {
                 BankNiftyOptionHistoricalDataEntity optionPutHistoricalData = new BankNiftyOptionHistoricalDataMapper().toEntity(optionData.getOptionPutData());
                 optionPutHistoricalData.setOptionType(AppConstants.OPTION_TYPE_PUT);
                 optionPutHistoricalData.setStrikePrice(optionData.getStrikePrice());
+                //optionPutHistoricalData.setExpiryDate(DateUtil.convertShortStringToLocalDate(optionData.getOptionPutData().getExpiryDate()));
                 //optionPutHistoricalData.setExpiryDate(DateUtil.convertStringToLocalDate(optionData.getExpiryDate()));
                 optionPutHistoricalData.setUuid(uuid);
                 bankNiftyOptionHistoricalDataRepository.save(optionPutHistoricalData);
@@ -49,6 +52,13 @@ public class NiftyIndexService {
         }
         // Implement the logic to process Nifty index data here
         log.info("End of the processNiftyIndexData");
+    }
+
+    public Trend getNiftyIndexTrend() {
+        log.info("Start of the getNiftyIndexTrend ");
+        // Implement the logic to get Nifty index trend here
+        log.info("End of the getNiftyIndexTrend");
+        return Trend.NEUTRAL;
     }
 
 }

@@ -37,4 +37,8 @@ public class DateUtil {
                 : today.with(java.time.DayOfWeek.TUESDAY);
     }
 
+    public static String getCurrentDateInCBFormat() {
+        return LocalDate.now().format(dbDateFormatter);
+    }
+
 }

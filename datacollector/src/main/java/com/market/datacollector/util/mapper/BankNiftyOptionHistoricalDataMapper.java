@@ -22,7 +22,7 @@ public class BankNiftyOptionHistoricalDataMapper implements DataMapper<OptionCal
                 .bidQty(model.getBidQty())
                 .change(model.getChange())
                 .changeinOpenInterest(model.getChangeinOpenInterest())
-                .expiryDate(DateUtil.convertShortStringToLocalDate(model.getExpiryDate()))
+                .expiryDate(model.getExpiryDate()==null ? DateUtil.getNiftyCurrentExpiryDate(): DateUtil.convertShortStringToLocalDate(model.getExpiryDate()))
                 .lastPrice(model.getLastPrice())
                 .identifier(model.getIdentifier())
                 .impliedVolatility(model.getImpliedVolatility())

@@ -31,7 +31,7 @@ public class GlobalIndexService {
 
     private static final String GLOBAL_INDICES_API_URL = "https://priceapi.moneycontrol.com/technicalCompanyData/globalMarket/getGlobalIndicesListingData?view=overview&deviceType=W";
 
-    @Scheduled(fixedRate = 300000) // Runs every 5 min
+    @Scheduled(fixedRate = 60000) // Runs every 1 min
     public void fetchAndSaveGlobalIndices() {
         try {
             String response = restTemplate.getForObject(GLOBAL_INDICES_API_URL, String.class);
@@ -46,6 +46,9 @@ public class GlobalIndexService {
                             .price(new BigDecimal(data.get(2).replace(",", ""))) // "price"
                             .change(new BigDecimal(data.get(3).replace(",", ""))) // "change"
                             .percentageChange(new BigDecimal(data.get(4).replace(",", ""))) // "percentage change"
+                            .high(new BigDecimal(data.get(5).replace(",", ""))) // "percentage change"
+                            .low(new BigDecimal(data.get(6).replace(",", ""))) // "percentage change"
+                            .open(new BigDecimal(data.get(7).replace(",", ""))) // "percentage change"
                             .lastUpdatedTime(LocalDateTime.ofInstant(Instant.ofEpochMilli(Long.parseLong(data.get(21))), ZoneId.of("Asia/Kolkata"))) // "last_updated"
                             .build();
                     globalIndexRepository.save(globalIndex);
@@ -58,59 +61,97 @@ public class GlobalIndexService {
         }
     }
 
-    public void compareGiftNiftyTrend() {
+    public Trend compareGiftNiftyTrend() {
+        log.info("Comparing GIFT NIFTY trend with the latest record and the record from 15 minutes ago");
+        Trend trend = Trend.NEUTRAL;
         try {
-            log.info("Comparing GIFT NIFTY trend with the latest record and the record from 15 minutes ago");
+            GlobalIndex latestRecord = fetchLatestRecord("GIFT NIFTY");
+            if (latestRecord == null) return Trend.NEUTRAL;
 
-            // Fetch the latest record
-            Optional<GlobalIndex> latestRecordOpt = globalIndexRepository.findFirstByIndexName("GIFT NIFTY");
-            if (latestRecordOpt.isEmpty()) {
-                log.warn("No latest record found for GIFT NIFTY");
-                return;
-            }
+            GlobalIndex previousRecord = fetchRecordFromPast("GIFT NIFTY", latestRecord.getLastUpdatedTime().minusMinutes(15));
+            if (previousRecord == null) return Trend.NEUTRAL;
 
-            GlobalIndex latestRecord = latestRecordOpt.get();
-
-            // Calculate the timestamp for 15 minutes ago
-            LocalDateTime fifteenMinutesAgo = latestRecord.getLastUpdatedTime().minusMinutes(15);
-
-            // Fetch the record from 15 minutes ago
-            Optional<GlobalIndex> previousRecordOpt = globalIndexRepository.findFirstByIndexNameAndLastUpdatedTime("GIFT NIFTY", fifteenMinutesAgo);
-            if (previousRecordOpt.isEmpty()) {
-                log.warn("No record found for GIFT NIFTY from 15 minutes ago");
-                return;
-            }
-
-            GlobalIndex previousRecord = previousRecordOpt.get();
-
-            BigDecimal latestPrice = latestRecord.getPrice();
-            BigDecimal previousPrice = previousRecord.getPrice();
-
-            // Calculate percentage change
-            BigDecimal percentageChange = latestPrice.subtract(previousPrice)
-                    .divide(previousPrice, 4, BigDecimal.ROUND_HALF_UP)
-                    .multiply(BigDecimal.valueOf(100));
-
-            String trend;
-            if (percentageChange.compareTo(BigDecimal.valueOf(0.15)) > 0) {
-                trend = Trend.STRONG_BUY.name();
-            } else {
-                trend = Trend.BUY.name();
-            }
-
-            log.info("GIFT NIFTY Trend: {}", trend);
-
+            return getFinalTrend(latestRecord.getPrice(), previousRecord.getPrice(), latestRecord.getHigh(), latestRecord.getLow());
         } catch (Exception e) {
             log.error("Error while comparing GIFT NIFTY trend", e);
         }
+        return Trend.NEUTRAL;
     }
 
-    /*
-    @PostConstruct
-    public void fetchCommodityPricesAtStartup() {
-        log.info("Running fetchCommodityPrices at application startup");
-        fetchAndSaveGlobalIndices();
+    private GlobalIndex fetchLatestRecord(String indexName) {
+        Optional<GlobalIndex> latestRecordOpt = globalIndexRepository.findFirstByIndexName(indexName);
+        if (latestRecordOpt.isEmpty()) {
+            log.warn("No latest record found for {}", indexName);
+            return null;
+        }
+        return latestRecordOpt.get();
     }
-*/
 
+    private GlobalIndex fetchRecordFromPast(String indexName, LocalDateTime timestamp) {
+        Optional<GlobalIndex> recordOpt = globalIndexRepository.findFirstByIndexNameAndLastUpdatedTime(indexName, timestamp);
+        if (recordOpt.isEmpty()) {
+            log.warn("No record found for {} from {}", indexName, timestamp);
+            return null;
+        }
+        return recordOpt.get();
+    }
+
+    /**
+     * Calculates the trend based on the percentage change between the latest price and the previous price.
+     *
+     * @param latestPrice   The latest price of the index.
+     * @param previousPrice The previous price of the index.
+     * @return The calculated Trend (STRONG_BUY, BUY, SELL, STRONG_SELL, NEUTRAL).
+     */
+    private Trend determinePercentageChangeTrend(BigDecimal latestPrice, BigDecimal previousPrice) {
+        BigDecimal percentageChange = latestPrice.subtract(previousPrice)
+                .divide(previousPrice, 4, BigDecimal.ROUND_HALF_UP)
+                .multiply(BigDecimal.valueOf(100));
+
+        if (percentageChange.compareTo(BigDecimal.valueOf(0.25)) > 0) {
+            return Trend.STRONG_BUY;
+        } else if (percentageChange.compareTo(BigDecimal.valueOf(0.1)) > 0) {
+            return Trend.BUY;
+        } else if (percentageChange.compareTo(BigDecimal.valueOf(-0.1)) < 0 && percentageChange.compareTo(BigDecimal.valueOf(-0.25)) >= 0) {
+            return Trend.SELL;
+        } else if (percentageChange.compareTo(BigDecimal.valueOf(-0.25)) < 0) {
+            return Trend.STRONG_SELL;
+        }
+
+        return Trend.NEUTRAL;
+    }
+
+    private Trend calculateHighLowTrend(BigDecimal price, BigDecimal high, BigDecimal low) {
+        BigDecimal trendValue = price.subtract(high).add(price.subtract(low));
+
+        if (trendValue.compareTo(BigDecimal.valueOf(100)) > 0) {
+            return Trend.STRONG_SELL;
+        } else if (trendValue.compareTo(BigDecimal.valueOf(50)) > 0) {
+            return Trend.SELL;
+        } else if (trendValue.compareTo(BigDecimal.valueOf(-50)) < 0 && trendValue.compareTo(BigDecimal.valueOf(-100)) >= 0) {
+            return Trend.BUY;
+        } else if (trendValue.compareTo(BigDecimal.valueOf(-100)) < 0) {
+            return Trend.STRONG_BUY;
+        }
+
+        return Trend.NEUTRAL;
+    }
+
+    private Trend getFinalTrend(BigDecimal latestPrice, BigDecimal previousPrice, BigDecimal high, BigDecimal low) {
+        // Calculate trends using both methods
+        Trend percentageChangeTrend = determinePercentageChangeTrend(latestPrice, previousPrice);
+        Trend priceRangeTrend = calculateHighLowTrend(latestPrice, high, low);
+
+        // Determine the final trend based on priority or combination logic
+        if (percentageChangeTrend == Trend.STRONG_BUY || priceRangeTrend == Trend.STRONG_BUY) {
+            return Trend.STRONG_BUY;
+        } else if (percentageChangeTrend == Trend.BUY || priceRangeTrend == Trend.BUY) {
+            return Trend.BUY;
+        } else if (percentageChangeTrend == Trend.STRONG_SELL || priceRangeTrend == Trend.STRONG_SELL) {
+            return Trend.STRONG_SELL;
+        } else if (percentageChangeTrend == Trend.SELL || priceRangeTrend == Trend.SELL) {
+            return Trend.SELL;
+        }
+        return Trend.NEUTRAL;
+    }
 }

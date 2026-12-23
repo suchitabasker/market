@@ -50,5 +50,25 @@ public class RestClientService {
         log.info("End of the method processBankNiftyOptionData");
         return responseEntity;
     }
+
+    public ResponseEntity<String> getApiResponse(String url) {
+        log.info("Start of the method processBankNiftyOptionData");
+        HttpHeaders headers = cookieManagerService.getNseIndiaHttpHeaders();
+
+        final HttpEntity<String> entity = new HttpEntity<>(headers);
+        ResponseEntity<String> responseEntity;
+        try {
+            log.debug("Calling the API.");
+            responseEntity = restTemplate.exchange(url, HttpMethod.GET, entity, String.class);
+            count++;
+        } catch (Throwable ex) {
+            log.error("Exception occurred while connecting to the URL {}", AppConstants.URL_BANK_NIFTY_OPTION, ex);
+            log.info("Count {} ", count);
+            throw ex;
+        }
+
+        log.info("End of the method processBankNiftyOptionData");
+        return responseEntity;
+    }
 }
 

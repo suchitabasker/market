@@ -12,6 +12,7 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 public class OptionDataSummary {
 
+    private String tradeType;
     private Integer optionType; // 1 for Call, 2 for Put
     private LocalDateTime tradeMinute;
     private BigDecimal totalOpenInterest;
