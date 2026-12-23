@@ -33,22 +33,19 @@ public interface NiftyOptionRepository extends JpaRepository<BankNiftyOptionHist
     List<OptionDataSummary> fetchOptionData(LocalDate expiryDate, LocalDate tradeDate);
 
     @NativeQuery(value = """
-            SELECT 
-                option_type, 
-                SUM(open_interest) AS total_open_interest,  
-                trade_time AS trade_time_minute
-            FROM 
-                bank_nifty_option_historical_data
-            WHERE 
-                identifier LIKE 'OPTIDXNIFTY%'
-                AND trade_date = :tradeDate
-                AND trade_time BETWEEN (LOCALTIME - INTERVAL '1 minute') AND LOCALTIME
-                AND expiry_date = :expiryDate
-            GROUP BY 
-                option_type, trade_time, option_type 
-            ORDER BY trade_time_minute DESC, option_type 
-            limit 2
+        SELECT option_type,
+            SUM(open_interest) AS total_open_interest,
+            max(trade_time) AS trade_time_minute
+        FROM bank_nifty_option_historical_data
+        WHERE identifier LIKE 'OPTIDXNIFTY%'
+            AND trade_date = :tradeDate
+            AND expiry_date = :expiryDate
+            AND UUID = (select uuid from bank_nifty_option_historical_data order by trade_date desc, trade_time desc limit 1)
+            AND strike_price between (:strikePrice - 250) and (:strikePrice + 250)
+        GROUP BY option_type
+        ORDER BY trade_time_minute DESC, option_type
+        limit 2
         """)
-    List<OptionDataSummaryDto> findOptionDataByTradeAndExpiryDate(@Param("tradeDate") LocalDate tradeDate, @Param("expiryDate") LocalDate expiryDate);
+    List<OptionDataSummaryDto> findOptionDataByTradeAndExpiryDate(@Param("tradeDate") LocalDate tradeDate, @Param("expiryDate") LocalDate expiryDate, int strikePrice);
 
 }

@@ -108,13 +108,13 @@ public class GlobalIndexService {
                 .divide(previousPrice, 4, BigDecimal.ROUND_HALF_UP)
                 .multiply(BigDecimal.valueOf(100));
 
-        if (percentageChange.compareTo(BigDecimal.valueOf(0.25)) > 0) {
+        if (percentageChange.compareTo(BigDecimal.valueOf(0.50)) > 0) {
             return Trend.STRONG_BUY;
-        } else if (percentageChange.compareTo(BigDecimal.valueOf(0.1)) > 0) {
+        } else if (percentageChange.compareTo(BigDecimal.valueOf(0.20)) > 0) {
             return Trend.BUY;
-        } else if (percentageChange.compareTo(BigDecimal.valueOf(-0.1)) < 0 && percentageChange.compareTo(BigDecimal.valueOf(-0.25)) >= 0) {
+        } else if (percentageChange.compareTo(BigDecimal.valueOf(-0.20)) < 0 && percentageChange.compareTo(BigDecimal.valueOf(-0.25)) >= 0) {
             return Trend.SELL;
-        } else if (percentageChange.compareTo(BigDecimal.valueOf(-0.25)) < 0) {
+        } else if (percentageChange.compareTo(BigDecimal.valueOf(-0.50)) < 0) {
             return Trend.STRONG_SELL;
         }
 

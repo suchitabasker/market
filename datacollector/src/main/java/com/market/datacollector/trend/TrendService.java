@@ -5,11 +5,13 @@ import com.market.datacollector.analytics.repository.NiftyOptionRepository;
 import com.market.datacollector.commodity.entity.CommodityPrice;
 import com.market.datacollector.commodity.entity.TrendIndicator;
 import com.market.datacollector.commodity.reository.CommodityPriceRepository;
+import com.market.datacollector.config.MarketInitializer;
 import com.market.datacollector.fii.entity.FiiDiiDataEntity;
 import com.market.datacollector.globalmarket.entity.GlobalIndex;
 import com.market.datacollector.fii.repository.FiiDiiDataRepository;
 import com.market.datacollector.globalmarket.repository.GlobalIndexRepository;
 import com.market.datacollector.globalmarket.services.GlobalIndexService;
+import com.market.datacollector.nse.services.NSEIndexDataService;
 import com.market.datacollector.trend.repository.TrendIndicatorRepository;
 import com.market.datacollector.util.AppConstants;
 import com.market.datacollector.util.DateUtil;
@@ -36,6 +38,8 @@ public class TrendService {
     private final TrendIndicatorRepository trendIndicatorRepository;
     private final NiftyOptionRepository niftyOptionRepository;
     private final GlobalIndexService globalIndexService;
+    private final MarketInitializer marketInitializer;
+
 
     Map<LocalTime, Object> resultMap = new HashMap<>();
 
@@ -148,7 +152,7 @@ public class TrendService {
         LocalDate expiryDate = LocalDate.parse(expiryDateStr, DateTimeFormatter.ofPattern(AppConstants.DB_DATE_FORMAT_OPTION, Locale.ENGLISH));
         LocalDate tradeDate = LocalDate.parse(tradeDateStr, DateTimeFormatter.ofPattern(AppConstants.DB_DATE_FORMAT_OPTION, Locale.ENGLISH));
 
-        List<OptionDataSummaryDto> optionData = niftyOptionRepository.findOptionDataByTradeAndExpiryDate(tradeDate, expiryDate);
+        List<OptionDataSummaryDto> optionData = niftyOptionRepository.findOptionDataByTradeAndExpiryDate(tradeDate, expiryDate, marketInitializer.getCurrentNiftyStatus().getLast().intValue());
 
         long callOi = 0;
         long putOi = 0;
