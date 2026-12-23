@@ -46,7 +46,6 @@ public class TrendService {
         String giftNiftyTrend = getGiftNiftyTrend();
         String crudePriceTrend = getCrudePriceTrend();
         String fiiDiiTrend = getFiiDiiTrend();
-        log.info("GIFT NIFTY Trend, Crude Price Trend, FII/DII Trend: {}, {}, {}", giftNiftyTrend, crudePriceTrend, fiiDiiTrend);
 
         int strongBuyCount = 0;
 
@@ -65,8 +64,8 @@ public class TrendService {
         DateTimeFormatter formatter = DateTimeFormatter.ofPattern(AppConstants.DB_DATE_FORMAT_OPTION, Locale.ENGLISH);
         String formattedDate = expiryDate.format(formatter);
 
-        Trend trend = processAndDetermineTrend(DateUtil.getCurrentDateInCBFormat(), formattedDate );
-        if (Trend.STRONG_BUY.name().equals(trend.name())) {
+        Trend optionTrend = processAndDetermineOptionTrend(DateUtil.getCurrentDateInCBFormat(), formattedDate );
+        if (Trend.STRONG_BUY.name().equals(optionTrend.name())) {
             strongBuyCount++;
         }
 
@@ -79,20 +78,23 @@ public class TrendService {
             overallTrend = Trend.SELL.name();
         }
 
-        // Save trend data to TrendIndicator table
+
+        // Save optionTrend data to TrendIndicator table
         TrendIndicator trendIndicator = TrendIndicator.builder()
                 .investorTrend(fiiDiiTrend)
                 .commodityTrend(crudePriceTrend)
                 .globalMarketTrend(giftNiftyTrend)
-                .optionTrend(trend.name())
+                .optionTrend(optionTrend.name())
                 .overallTrend(overallTrend)
                 .build();
 
         trendIndicatorRepository.save(trendIndicator);
         analyzeChangeInOptionTrend();
-        log.info("++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++");
-        log.info("+++++++++++++++++++++++++TREND : {}+++++++++++++++++++++++++", overallTrend);
-        log.info("++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++");
+        log.info("\n++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++\n" +
+                        "GIFT NIFTY Trend: {}, Crude Price Trend: {}, FII/DII Trend: {}, Option Trend: {}\n" +
+                        "+++++++++++++++++++++++++ OVERALL TREND: {} +++++++++++++++++++++++++\n" +
+                        "++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++",
+                giftNiftyTrend, crudePriceTrend, fiiDiiTrend, optionTrend.name(), overallTrend);
     }
     public String getGiftNiftyTrend() {
         log.info("Fetching GIFT NIFTY trend from GlobalIndexRepository");
@@ -171,7 +173,7 @@ public class TrendService {
         return new OptionSumDto(1, 2, callOi, putOi, diff, putCallRatio, extractedTradeDate, extractedTradeTime, createdAt);
     }
 
-    public Trend processAndDetermineTrend(String tradeDate, String expiryDate) {
+    public Trend processAndDetermineOptionTrend(String tradeDate, String expiryDate) {
 
         Trend trend = Trend.NEUTRAL;
         OptionSumDto optionSumDto = processOptionData(tradeDate, expiryDate);
