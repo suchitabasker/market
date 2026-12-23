@@ -35,7 +35,8 @@ public interface NiftyOptionRepository extends JpaRepository<BankNiftyOptionHist
     @NativeQuery(value = """
         SELECT option_type,
             SUM(open_interest) AS total_open_interest,
-            max(trade_time) AS trade_time_minute
+            max(trade_time) AS trade_time_minute,
+            sum(changein_open_interest) AS changein_open_interest
         FROM bank_nifty_option_historical_data
         WHERE identifier LIKE 'OPTIDXNIFTY%'
             AND trade_date = :tradeDate

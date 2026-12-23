@@ -21,6 +21,7 @@ public class TrendIndicator {
     private String commodityTrend;
     private String globalMarketTrend;
     private String optionTrend;
+    private String optionChangeTrend;
     private String overallTrend;
 
     @Builder.Default

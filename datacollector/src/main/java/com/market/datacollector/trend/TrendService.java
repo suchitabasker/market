@@ -40,7 +40,6 @@ public class TrendService {
     private final GlobalIndexService globalIndexService;
     private final MarketInitializer marketInitializer;
 
-
     Map<LocalTime, Object> resultMap = new HashMap<>();
 
     @PostConstruct
@@ -82,6 +81,7 @@ public class TrendService {
             overallTrend = Trend.SELL.name();
         }
 
+        Trend optionChainTrend =  analyzeChangeInOptionTrend();
 
         // Save optionTrend data to TrendIndicator table
         TrendIndicator trendIndicator = TrendIndicator.builder()
@@ -90,19 +90,27 @@ public class TrendService {
                 .globalMarketTrend(giftNiftyTrend)
                 .optionTrend(optionTrend.name())
                 .overallTrend(overallTrend)
+                .optionChangeTrend(optionChainTrend.name())
                 .build();
 
         trendIndicatorRepository.save(trendIndicator);
-        analyzeChangeInOptionTrend();
+
+
         log.info("\n++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++\n" +
-                        "GIFT NIFTY Trend: {}, Crude Price Trend: {}, FII/DII Trend: {}, Option Trend: {}\n" +
+                        "********* GIFT NIFTY Trend: {} \n" +
+                        "********* Crude Price Trend: {}\n" +
+                        "********* FII/DII Trend: {}\n" +
+                        "********* Option Trend: {}\n" +
+                        "********* Option Chain Trend: {}\n" +
                         "+++++++++++++++++++++++++ OVERALL TREND: {} +++++++++++++++++++++++++\n" +
                         "++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++",
-                giftNiftyTrend, crudePriceTrend, fiiDiiTrend, optionTrend.name(), overallTrend);
+                giftNiftyTrend, crudePriceTrend, fiiDiiTrend, optionTrend.name(), optionChainTrend.name(), overallTrend);
     }
-    public String getGiftNiftyTrend() {
+
+    private String getGiftNiftyTrend() {
         log.info("Fetching GIFT NIFTY trend from GlobalIndexRepository");
-        globalIndexService.compareGiftNiftyTrend();
+        Trend trend = globalIndexService.compareGiftNiftyTrend();
+/*
         Optional<GlobalIndex> giftNifty = globalIndexRepository.findFirstByIndexName("GIFT NIFTY");
         if (giftNifty.isPresent() && giftNifty.get().getPrice().compareTo(BigDecimal.ZERO) > 0) {
             if (giftNifty.get().getPercentageChange().compareTo(BigDecimal.ZERO) > .25) {
@@ -111,11 +119,12 @@ public class TrendService {
             }
             return Trend.BUY.name();
         }
+*/
         log.info("GIFT NIFTY trend is DOWN or data not available");
-        return Trend.SELL.name();
+        return trend.name();
     }
 
-    public String getCrudePriceTrend() {
+    private String getCrudePriceTrend() {
         log.info("Fetching Crude Oil price trend from CommodityPriceRepository");
         Optional<CommodityPrice> crudePrice = commodityListingRepository.findFirstByCommodityName("Crude Oil");
         if (crudePrice.isPresent() && crudePrice.get().getPriceChange().compareTo(BigDecimal.ZERO) < 0) {
@@ -129,7 +138,7 @@ public class TrendService {
         return Trend.SELL.name();
     }
 
-    public String getFiiDiiTrend() {
+    private String getFiiDiiTrend() {
         log.info("Fetching FII and DII data from FiiDiiDataRepository");
         Optional<FiiDiiDataEntity> fiiData = fiiDiiDataRepository.findLatestByCategory("FII/FPI");
         Optional<FiiDiiDataEntity> diiData = fiiDiiDataRepository.findLatestByCategory("DII");
@@ -147,7 +156,7 @@ public class TrendService {
     }
 
 
-    public OptionSumDto processOptionData(String tradeDateStr, String expiryDateStr) {
+    private OptionSumDto processOptionData(String tradeDateStr, String expiryDateStr) {
         log.info("Processing option data for tradeDate: {} and expiryDate: {}", tradeDateStr, expiryDateStr);
         LocalDate expiryDate = LocalDate.parse(expiryDateStr, DateTimeFormatter.ofPattern(AppConstants.DB_DATE_FORMAT_OPTION, Locale.ENGLISH));
         LocalDate tradeDate = LocalDate.parse(tradeDateStr, DateTimeFormatter.ofPattern(AppConstants.DB_DATE_FORMAT_OPTION, Locale.ENGLISH));
@@ -156,6 +165,9 @@ public class TrendService {
 
         long callOi = 0;
         long putOi = 0;
+        long chgCallOi = 0;
+        long chgPutOi = 0;
+
         LocalDate extractedTradeDate = tradeDate; // Use the tradeDate parameter
         LocalTime extractedTradeTime = null;
         LocalDateTime createdAt = LocalDateTime.now();
@@ -166,18 +178,20 @@ public class TrendService {
             }
             if (data.getOptionType() == 1) { // Call
                 callOi += data.getTotalOpenInterest();
+                chgCallOi += data.getTotalChangeInOpenInterest();
             } else if (data.getOptionType() == 2) { // Put
                 putOi += data.getTotalOpenInterest();
+                chgPutOi += data.getTotalChangeInOpenInterest();
             }
         }
 
         long diff = putOi - callOi;
         BigDecimal putCallRatio = callOi > 0 ? BigDecimal.valueOf((double) putOi / callOi) : BigDecimal.ZERO;
 
-        return new OptionSumDto(1, 2, callOi, putOi, diff, putCallRatio, extractedTradeDate, extractedTradeTime, createdAt);
+        return new OptionSumDto(1, 2, callOi, putOi, diff, putCallRatio, extractedTradeDate, extractedTradeTime, createdAt, chgCallOi, chgPutOi);
     }
 
-    public Trend processAndDetermineOptionTrend(String tradeDate, String expiryDate) {
+    private Trend processAndDetermineOptionTrend(String tradeDate, String expiryDate) {
 
         Trend trend = Trend.NEUTRAL;
         OptionSumDto optionSumDto = processOptionData(tradeDate, expiryDate);
@@ -200,12 +214,12 @@ public class TrendService {
         return trend;
     }
 
-    public void analyzeChangeInOptionTrend() {
+    private Trend analyzeChangeInOptionTrend() {
         log.info("Analyzing change in option trend based on resultMap: {}", resultMap);
         // Ensure the resultMap has at least two entries to compare
         if (resultMap.size() < 2) {
             log.info("Not enough data to analyze trend changes.");
-            return;
+            return Trend.NEUTRAL;
         }
 
         // Sort the resultMap by time to get the latest and previous entries
@@ -223,10 +237,13 @@ public class TrendService {
 
         if (callOiDiff > 0 && putOiDiff < 0) {
             log.info("Call OI increased by {}. Trend: SELL", Trend.STRONG_SELL.name());
+            return Trend.STRONG_SELL;
         }
         if (callOiDiff < 0 && putOiDiff > 0) {
             log.info("Put OI increased by {}. Trend: BUY", Trend.STRONG_BUY.name());
+            return Trend.STRONG_BUY;
         }
         log.info("Comparison complete between latest and previous OptionSumDto objects.");
+        return Trend.NEUTRAL;
     }
 }

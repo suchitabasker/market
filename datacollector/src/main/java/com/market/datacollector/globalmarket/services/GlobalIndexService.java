@@ -6,6 +6,7 @@ import com.market.datacollector.globalmarket.entity.GlobalIndex;
 import com.market.datacollector.globalmarket.repository.GlobalIndexRepository;
 import com.market.datacollector.trend.Trend;
 import jakarta.annotation.PostConstruct;
+import lombok.AllArgsConstructor;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -22,62 +23,50 @@ import java.util.Optional;
 
 @Service
 @Slf4j
-@RequiredArgsConstructor
+@AllArgsConstructor
 public class GlobalIndexService {
 
-    private final RestTemplate restTemplate;
     private final GlobalIndexRepository globalIndexRepository;
-    private final ObjectMapper objectMapper;
-
-    private static final String GLOBAL_INDICES_API_URL = "https://priceapi.moneycontrol.com/technicalCompanyData/globalMarket/getGlobalIndicesListingData?view=overview&deviceType=W";
-
-    @Scheduled(fixedRate = 60000) // Runs every 1 min
-    public void fetchAndSaveGlobalIndices() {
-        try {
-            String response = restTemplate.getForObject(GLOBAL_INDICES_API_URL, String.class);
-            log.info("Fetched global indices data");
-            GlobalIndicesApiResponseDTO apiResponse = objectMapper.readValue(response, GlobalIndicesApiResponseDTO.class);
-
-            for (GlobalIndicesApiResponseDTO.MarketData marketData : apiResponse.getDataList()) {
-                List<List<String>> dataList = marketData.getData();
-                for (List<String> data : dataList) {
-                    GlobalIndex globalIndex = GlobalIndex.builder()
-                            .indexName(data.get(1)) // "name"
-                            .price(new BigDecimal(data.get(2).replace(",", ""))) // "price"
-                            .change(new BigDecimal(data.get(3).replace(",", ""))) // "change"
-                            .percentageChange(new BigDecimal(data.get(4).replace(",", ""))) // "percentage change"
-                            .high(new BigDecimal(data.get(5).replace(",", ""))) // "percentage change"
-                            .low(new BigDecimal(data.get(6).replace(",", ""))) // "percentage change"
-                            .open(new BigDecimal(data.get(7).replace(",", ""))) // "percentage change"
-                            .lastUpdatedTime(LocalDateTime.ofInstant(Instant.ofEpochMilli(Long.parseLong(data.get(21))), ZoneId.of("Asia/Kolkata"))) // "last_updated"
-                            .build();
-                    globalIndexRepository.save(globalIndex);
-                }
-            }
-
-            log.info("Successfully saved global indices to the database");
-        } catch (Exception e) {
-            log.error("Error while fetching or saving global indices", e);
-        }
-    }
 
     public Trend compareGiftNiftyTrend() {
         log.info("Comparing GIFT NIFTY trend with the latest record and the record from 15 minutes ago");
         Trend trend = Trend.NEUTRAL;
         try {
             GlobalIndex latestRecord = fetchLatestRecord("GIFT NIFTY");
-            if (latestRecord == null) return Trend.NEUTRAL;
+            return getGiftNiftyCurrentTrend(latestRecord);
 
+/*
             GlobalIndex previousRecord = fetchRecordFromPast("GIFT NIFTY", latestRecord.getLastUpdatedTime().minusMinutes(15));
             if (previousRecord == null) return Trend.NEUTRAL;
 
             return getFinalTrend(latestRecord.getPrice(), previousRecord.getPrice(), latestRecord.getHigh(), latestRecord.getLow());
+*/
         } catch (Exception e) {
             log.error("Error while comparing GIFT NIFTY trend", e);
         }
         return Trend.NEUTRAL;
     }
 
+    private Trend getGiftNiftyCurrentTrend(GlobalIndex currentStatus) {
+        if (currentStatus == null) {
+            log.warn("Latest record for GIFT NIFTY is null");
+            return Trend.NEUTRAL;
+        }
+        BigDecimal percentageChange = currentStatus.getPercentageChange();
+
+        if (percentageChange.compareTo(BigDecimal.valueOf(0.5)) > 0) {
+            return Trend.STRONG_BUY;
+        } else if (percentageChange.compareTo(BigDecimal.valueOf(0.2)) > 0) {
+            return Trend.BUY;
+        } else if (percentageChange.compareTo(BigDecimal.valueOf(-0.5)) < 0) {
+            return Trend.STRONG_SELL;
+        } else if (percentageChange.compareTo(BigDecimal.valueOf(-0.2)) < 0) {
+            return Trend.SELL;
+        }
+
+        return Trend.NEUTRAL; // Placeholder for actual trend calculation logic
+
+    }
     private GlobalIndex fetchLatestRecord(String indexName) {
         Optional<GlobalIndex> latestRecordOpt = globalIndexRepository.findFirstByIndexName(indexName);
         if (latestRecordOpt.isEmpty()) {

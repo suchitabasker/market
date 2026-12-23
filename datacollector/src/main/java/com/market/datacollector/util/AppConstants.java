@@ -19,6 +19,7 @@ public class AppConstants {
     }
 
     public static final String URL_NSE_INDEX = "https://www.nseindia.in/api/NextApi/apiClient?functionName=getIndexData&&type=All";
+    public static final String GLOBAL_INDICES_API_URL = "https://priceapi.moneycontrol.com/technicalCompanyData/globalMarket/getGlobalIndicesListingData?view=overview&deviceType=W";
 
     public static final String INDEX_NIFTY_50 = "NIFTY 50";
 

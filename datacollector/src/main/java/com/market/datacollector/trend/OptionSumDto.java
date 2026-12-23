@@ -20,4 +20,6 @@ public class OptionSumDto {
     private LocalDate tradeDate;
     private LocalTime tradeTime;
     private LocalDateTime createdAt;
+    private long totalCallChangeInOi;
+    private long totalPutChangeInOi;
 }
