@@ -81,7 +81,9 @@ public class NSEIndexDataService {
             dto.setIndStatus(entity.getIndStatus());
             return dto;
         } else {
-            throw new IllegalArgumentException("No data found for index name: " + indexName);
+            log.warn("No data found for index name: {}", indexName);
+            return null; // Return null or a default DTO if needed
+            //throw new IllegalArgumentException("No data found for index name: " + indexName);
         }
     }
 }

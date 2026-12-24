@@ -1,11 +1,10 @@
 package com.market.datacollector.analytics.repository;
 
-import com.market.datacollector.analytics.dto.OptionDataSummary;
 import com.market.datacollector.analytics.dto.OptionDataSummaryDto;
+import com.market.datacollector.analytics.dto.OptionDataTrendDto;
 import com.market.datacollector.nse.repository.entity.BankNiftyOptionHistoricalDataEntity;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.NativeQuery;
-import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
@@ -14,23 +13,6 @@ import java.util.List;
 
 @Repository
 public interface NiftyOptionRepository extends JpaRepository<BankNiftyOptionHistoricalDataEntity, Long> {
-
-    @Query(value = """
-        SELECT
-        option_type AS optionType,
-        date_trunc('minute', (CURRENT_DATE + trade_time)::timestamp) AS tradeMinute,
-        CAST(SUM(open_interest) AS NUMERIC) AS totalOpenInterest,
-        CAST(MIN(underlying_value) AS NUMERIC) AS niftyValue
-    FROM public.bank_nifty_option_historical_data
-    WHERE expiry_date = :expiryDate
-      AND trade_date = :tradeDate
-    GROUP BY
-        option_type,
-        date_trunc('minute', (CURRENT_DATE + trade_time)::timestamp)
-    ORDER BY tradeMinute,
-        option_type DESC
-        """, nativeQuery = true)
-    List<OptionDataSummary> fetchOptionData(LocalDate expiryDate, LocalDate tradeDate);
 
     @NativeQuery(value = """
         SELECT option_type,
@@ -49,4 +31,44 @@ public interface NiftyOptionRepository extends JpaRepository<BankNiftyOptionHist
         """)
     List<OptionDataSummaryDto> findOptionDataByTradeAndExpiryDate(@Param("tradeDate") LocalDate tradeDate, @Param("expiryDate") LocalDate expiryDate, int strikePrice);
 
+
+    @NativeQuery(value = """
+        SELECT 
+             trade_time, 
+            (put_oi / call_oi) AS pcr, 
+            (put_chg_oi / call_chg_oi) AS chg_pcr, 
+            (call_total_buy - call_total_sell) AS call_total, 
+            (put_total_buy - put_total_sell) AS put_total
+        FROM (
+            SELECT 
+                call_data.uuid,  
+                MIN(call_data.trade_time) AS trade_time, 
+                SUM(call_data.open_interest) AS call_oi, 
+                SUM(call_data.changein_open_interest) AS call_chg_oi, 
+                SUM(call_data.total_buy_quantity) AS call_total_buy, 
+                SUM(call_data.total_sell_quantity) AS call_total_sell, 
+                SUM(put_data.open_interest) AS put_oi, 
+                SUM(put_data.changein_open_interest) AS put_chg_oi, 
+                SUM(put_data.total_buy_quantity) AS put_total_buy, 
+                SUM(put_data.total_sell_quantity) AS put_total_sell
+            FROM (
+                SELECT *
+                FROM bank_nifty_option_historical_data 
+                WHERE trade_date = :tradeDate
+                  AND option_type = 1
+            ) AS call_data,
+            (
+                SELECT *
+                FROM bank_nifty_option_historical_data 
+                WHERE trade_date = :tradeDate
+                  AND option_type = 2
+            ) AS put_data
+            WHERE call_data.uuid = put_data.uuid
+              AND call_data.strike_price = put_data.strike_price
+            GROUP BY call_data.uuid
+            ORDER BY trade_time desc
+            limit 1
+        ) AS oi_trend
+        """)
+    List<OptionDataTrendDto> fetchOptionDataTrend(@Param("tradeDate") LocalDate tradeDate);
 }

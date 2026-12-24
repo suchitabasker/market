@@ -2,6 +2,7 @@ package com.market.datacollector.trend;
 
 import com.market.datacollector.analytics.dto.OptionDataSummaryDto;
 import com.market.datacollector.analytics.repository.NiftyOptionRepository;
+import com.market.datacollector.analytics.services.NiftyOptionDataProcessorService;
 import com.market.datacollector.commodity.entity.CommodityPrice;
 import com.market.datacollector.commodity.entity.TrendIndicator;
 import com.market.datacollector.commodity.reository.CommodityPriceRepository;
@@ -40,6 +41,8 @@ public class TrendService {
     private final GlobalIndexService globalIndexService;
     private final MarketInitializer marketInitializer;
 
+    private final NiftyOptionDataProcessorService niftyOptionDataProcessorService;
+
     Map<LocalTime, Object> resultMap = new HashMap<>();
 
     @PostConstruct
@@ -49,7 +52,9 @@ public class TrendService {
         String giftNiftyTrend = getGiftNiftyTrend();
         String crudePriceTrend = getCrudePriceTrend();
         String fiiDiiTrend = getFiiDiiTrend();
-
+        LocalDate tradeDate = LocalDate.parse(DateUtil.getCurrentDateInCBFormat(), DateTimeFormatter.ofPattern(AppConstants.DB_DATE_FORMAT_OPTION, Locale.ENGLISH));
+        String optionChangeTrend = niftyOptionDataProcessorService.processOptionDataTrend(tradeDate).name();
+        log.info("optionChangeTrend {} ",optionChangeTrend);
         int strongBuyCount = 0;
 
         if (Trend.STRONG_BUY.name().equals(giftNiftyTrend)) {
@@ -90,7 +95,7 @@ public class TrendService {
                 .globalMarketTrend(giftNiftyTrend)
                 .optionTrend(optionTrend.name())
                 .overallTrend(overallTrend)
-                .optionChangeTrend(optionChainTrend.name())
+                .optionChangeTrend(optionChangeTrend)
                 .build();
 
         trendIndicatorRepository.save(trendIndicator);
@@ -104,7 +109,7 @@ public class TrendService {
                         "********* Option Chain Trend: {}\n" +
                         "+++++++++++++++++++++++++ OVERALL TREND: {} +++++++++++++++++++++++++\n" +
                         "++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++",
-                giftNiftyTrend, crudePriceTrend, fiiDiiTrend, optionTrend.name(), optionChainTrend.name(), overallTrend);
+                giftNiftyTrend, crudePriceTrend, fiiDiiTrend, optionTrend.name(), optionChangeTrend, overallTrend);
     }
 
     private String getGiftNiftyTrend() {
