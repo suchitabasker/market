@@ -26,5 +26,7 @@ public class AppConstants {
     //Trend Key
     public static final String TREND_CURRENT_OPTION_OI = "CURRENT_OPTION_OI";
     public static final String TREND_HISTORICAL_OPTION_CHANGE_OI = "HISTORICAL_OPTION_CHANGE_OI";
-
+    public static final String TREND_GLOBAL_MARKET_STATE = "GLOBAL_MARKET_STATE";
+    public static final String TREND_COMMODITY_MARKET_STATE = "COMMODITY_MARKET_STATE";
+    public static final String TREND_INVESTOR_MARKET_STATE = "INVESTOR_MARKET_STATE";
 }

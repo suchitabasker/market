@@ -3,9 +3,9 @@ package com.market.datacollector.trend;
 public enum Trend {
     STRONG_BUY(1),
     BUY(2),
-    NEUTRAL(3),
-    STRONG_SELL(4),
-    SELL(5);
+    NEUTRAL(0),
+    STRONG_SELL(-2),
+    SELL(-1);
 
     private final int value;
 

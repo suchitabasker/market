@@ -44,65 +44,49 @@ public class TrendService {
     private final NiftyOptionDataProcessorService niftyOptionDataProcessorService;
 
     Map<LocalTime, Object> resultMap = new HashMap<>();
+    Map<String, Trend> trendAnalysisMap = new HashMap<>();
 
     @PostConstruct
     public void init() {
         log.info("TrendService initialized");
 
-        String giftNiftyTrend = getGiftNiftyTrend();
-        String crudePriceTrend = getCrudePriceTrend();
-        String fiiDiiTrend = getFiiDiiTrend();
-
         LocalDate tradeDate = LocalDate.parse(DateUtil.getCurrentDateInCBFormat(), DateTimeFormatter.ofPattern(AppConstants.DB_DATE_FORMAT_OPTION, Locale.ENGLISH));
-        Map<String, Trend> optionChangeTrend = niftyOptionDataProcessorService.getOptionChangeTrend(tradeDate);
+        trendAnalysisMap.putAll(niftyOptionDataProcessorService.getOptionChangeTrend(tradeDate));
+        trendAnalysisMap.put(AppConstants.TREND_GLOBAL_MARKET_STATE, getGiftNiftyTrend()); // Add a default value for global market state
+        trendAnalysisMap.put(AppConstants.TREND_COMMODITY_MARKET_STATE, getCrudePriceTrend()); // Add a default value for global market state
+        trendAnalysisMap.put(AppConstants.TREND_INVESTOR_MARKET_STATE, getFiiDiiTrend()); // Add a default value for global market state
 
-        log.info("optionChangeTrend {} ",optionChangeTrend);
-        int strongBuyCount = 0;
-
-        if (Trend.STRONG_BUY.name().equals(giftNiftyTrend)) {
-            strongBuyCount++;
-        }
-        if (Trend.STRONG_BUY.name().equals(crudePriceTrend)) {
-            strongBuyCount++;
-        }
-        if (Trend.STRONG_BUY.name().equals(fiiDiiTrend)) {
-            strongBuyCount++;
-        }
         LocalDate expiryDate = DateUtil.getNiftyCurrentExpiryDate();
-
         // Format the expiry date to "dd-MMM-yyyy"
         DateTimeFormatter formatter = DateTimeFormatter.ofPattern(AppConstants.DB_DATE_FORMAT_OPTION, Locale.ENGLISH);
         String formattedDate = expiryDate.format(formatter);
 
         Trend optionTrend = processAndDetermineOptionTrend(DateUtil.getCurrentDateInCBFormat(), formattedDate );
-        if (Trend.STRONG_BUY.name().equals(optionTrend.name())) {
-            strongBuyCount++;
-        }
-
-        String overallTrend;
-        if (strongBuyCount >= 2) {
-            overallTrend = Trend.STRONG_BUY.name();
-        } else if (strongBuyCount == 1) {
-            overallTrend = Trend.BUY.name();
-        } else {
-            overallTrend = Trend.SELL.name();
-        }
-
-        Trend optionChainTrend =  analyzeChangeInOptionTrend();
-
+        determineOverallTrend(trendAnalysisMap);
         // Save optionTrend data to TrendIndicator table
+    }
+
+    private void determineOverallTrend(Map<String, Trend> trendAnalysisMap) {
+        Trend globalMarketTrend = trendAnalysisMap.get(AppConstants.TREND_GLOBAL_MARKET_STATE);
+        Trend commodityMarketTrend = trendAnalysisMap.get(AppConstants.TREND_COMMODITY_MARKET_STATE);
+        Trend investorTrend = trendAnalysisMap.get(AppConstants.TREND_INVESTOR_MARKET_STATE);
+        Trend optionTrend = processAndDetermineOptionTrend(DateUtil.getCurrentDateInCBFormat(), DateUtil.getNiftyCurrentExpiryDate().format(DateTimeFormatter.ofPattern(AppConstants.DB_DATE_FORMAT_OPTION, Locale.ENGLISH)));
+        Trend optionChangeInOITrend = trendAnalysisMap.get(AppConstants.TREND_HISTORICAL_OPTION_CHANGE_OI);
+        Trend currentOptionOITrend = trendAnalysisMap.get(AppConstants.TREND_CURRENT_OPTION_OI);
+        Trend overallTrend = getOverallTrend(trendAnalysisMap);
+
+        // Determine overall trend based on individual trends
         TrendIndicator trendIndicator = TrendIndicator.builder()
-                .investorTrend(fiiDiiTrend)
-                .commodityTrend(crudePriceTrend)
-                .globalMarketTrend(giftNiftyTrend)
+                .investorTrend(investorTrend.name())
+                .commodityTrend(commodityMarketTrend.name())
+                .globalMarketTrend(globalMarketTrend.name())
                 .optionTrend(optionTrend.name())
-                .overallTrend(overallTrend)
-                .optionChangeTrend(optionChangeTrend.get(AppConstants.TREND_HISTORICAL_OPTION_CHANGE_OI).name())
-                .currentOptionTrend(optionChangeTrend.get(AppConstants.TREND_CURRENT_OPTION_OI).name())
+                .optionChangeTrend(optionChangeInOITrend.name())
+                .currentOptionTrend(currentOptionOITrend.name())
+                .overallTrend(overallTrend.name())
                 .build();
 
         trendIndicatorRepository.save(trendIndicator);
-
 
         log.info("\n++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++\n" +
                         "********* GIFT NIFTY Trend: {} \n" +
@@ -112,10 +96,37 @@ public class TrendService {
                         "********* Option Chain Trend: {}\n" +
                         "+++++++++++++++++++++++++ OVERALL TREND: {} +++++++++++++++++++++++++\n" +
                         "++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++",
-                giftNiftyTrend, crudePriceTrend, fiiDiiTrend, optionTrend.name(), optionChangeTrend, overallTrend);
+                globalMarketTrend, currentOptionOITrend, investorTrend, optionTrend.name(), trendAnalysisMap, overallTrend);
+
+
     }
 
-    private String getGiftNiftyTrend() {
+    private static Trend getOverallTrend(Map<String, Trend> trendAnalysisMap) {
+        int strongBuyCount = 0;
+        int buyCount = 0;
+        int strongSellCount = 0;
+        int sellCount = 0;
+        int overAllTrend = 0;
+
+        // Count trends
+        for (Trend trend : trendAnalysisMap.values()) {
+            overAllTrend =+ trend.getValue();
+        }
+        log.info("Overall trend value: {}", overAllTrend);
+        if (overAllTrend > 2) {
+            return Trend.STRONG_BUY;
+        } else if (overAllTrend > 0) {
+            return Trend.BUY;
+        } else if (overAllTrend < -2) {
+            return Trend.STRONG_SELL;
+        } else if (overAllTrend < 0) {
+            return Trend.SELL;
+        } else {
+            return Trend.NEUTRAL;
+        }
+    }
+
+    private Trend getGiftNiftyTrend() {
         log.info("Fetching GIFT NIFTY trend from GlobalIndexRepository");
         Trend trend = globalIndexService.compareGiftNiftyTrend();
 /*
@@ -129,24 +140,24 @@ public class TrendService {
         }
 */
         log.info("GIFT NIFTY trend is DOWN or data not available");
-        return trend.name();
+        return trend;
     }
 
-    private String getCrudePriceTrend() {
+    private Trend getCrudePriceTrend() {
         log.info("Fetching Crude Oil price trend from CommodityPriceRepository");
         Optional<CommodityPrice> crudePrice = commodityListingRepository.findFirstByCommodityName("Crude Oil");
         if (crudePrice.isPresent() && crudePrice.get().getPriceChange().compareTo(BigDecimal.ZERO) < 0) {
             if (crudePrice.get().getPriceChangePercentage().compareTo(BigDecimal.valueOf(-1)) <= 0) {
                 log.info("Crude Oil price trend is STRONG BUY");
-                return Trend.STRONG_BUY.name();
+                return Trend.STRONG_BUY;
             }
-            return Trend.BUY.name();
+            return Trend.BUY;
         }
         log.info("Crude Oil price trend is DOWN or data not available");
-        return Trend.SELL.name();
+        return Trend.SELL;
     }
 
-    private String getFiiDiiTrend() {
+    private Trend getFiiDiiTrend() {
         log.info("Fetching FII and DII data from FiiDiiDataRepository");
         Optional<FiiDiiDataEntity> fiiData = fiiDiiDataRepository.findLatestByCategory("FII/FPI");
         Optional<FiiDiiDataEntity> diiData = fiiDiiDataRepository.findLatestByCategory("DII");
@@ -156,11 +167,11 @@ public class TrendService {
             BigDecimal fiiValue = fiiData.get().getNetValue();
             BigDecimal diiValue = diiData.get().getNetValue();
             if (fiiValue.compareTo(BigDecimal.ZERO) > 0 && fiiValue.add(diiValue).compareTo(BigDecimal.ZERO) > 0) {
-                return Trend.BUY.name();
+                return Trend.BUY;
             }
         }
         log.info("FII and DII trend is DOWN or data not available");
-        return Trend.SELL.name();
+        return Trend.SELL;
     }
 
 
