@@ -24,3 +24,6 @@ app:
   cookies:
     file:
       path: cookie/
+
+server:
+  port: 8081

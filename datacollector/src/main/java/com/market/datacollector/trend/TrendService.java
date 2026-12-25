@@ -52,8 +52,10 @@ public class TrendService {
         String giftNiftyTrend = getGiftNiftyTrend();
         String crudePriceTrend = getCrudePriceTrend();
         String fiiDiiTrend = getFiiDiiTrend();
+
         LocalDate tradeDate = LocalDate.parse(DateUtil.getCurrentDateInCBFormat(), DateTimeFormatter.ofPattern(AppConstants.DB_DATE_FORMAT_OPTION, Locale.ENGLISH));
-        String optionChangeTrend = niftyOptionDataProcessorService.processOptionDataTrend(tradeDate).name();
+        Map<String, Trend> optionChangeTrend = niftyOptionDataProcessorService.getOptionChangeTrend(tradeDate);
+
         log.info("optionChangeTrend {} ",optionChangeTrend);
         int strongBuyCount = 0;
 
@@ -95,7 +97,8 @@ public class TrendService {
                 .globalMarketTrend(giftNiftyTrend)
                 .optionTrend(optionTrend.name())
                 .overallTrend(overallTrend)
-                .optionChangeTrend(optionChangeTrend)
+                .optionChangeTrend(optionChangeTrend.get(AppConstants.TREND_HISTORICAL_OPTION_CHANGE_OI).name())
+                .currentOptionTrend(optionChangeTrend.get(AppConstants.TREND_CURRENT_OPTION_OI).name())
                 .build();
 
         trendIndicatorRepository.save(trendIndicator);

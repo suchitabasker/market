@@ -1,0 +1,43 @@
+select call_data.uuid, call_data.strike_price, call_data.open_interest as call_oi,call_data.changein_open_interest as call_chg_oi
+	,call_data.total_buy_quantity as call_total_buy,call_data.total_sell_quantity as call_total_sell
+	, put_data.open_interest as put_oi,put_data.changein_open_interest as put_chg_oi
+	,put_data.total_buy_quantity as put_total_buy, put_data.total_sell_quantity as put_total_sell
+from (
+select *
+from bank_nifty_option_historical_data
+where trade_date = '2026-12-24'
+and option_type = 1) as call_data,
+(
+select *
+from bank_nifty_option_historical_data
+where trade_date = '2026-12-24'
+and option_type = 2) as put_data
+where call_data.uuid=put_data.uuid
+and call_data.strike_price =put_data.strike_price
+and call_data.uuid='0011261c-7f80-48e4-887b-3947aa0ec3ec'
+order by call_data.strike_price
+===
+select trade_time, (put_oi/call_oi) as PCR , (put_chg_oi/call_chg_oi) as chg_pcr, (call_total_buy-call_total_sell) as call_total
+, (put_total_buy-put_total_sell) as put_total
+from (
+
+select call_data.uuid,  min(call_data.trade_time) as trade_time, sum(call_data.open_interest) as call_oi, sum(call_data.changein_open_interest) as call_chg_oi
+	, sum(call_data.total_buy_quantity) as call_total_buy, sum(call_data.total_sell_quantity) as call_total_sell
+	, sum(put_data.open_interest) as put_oi, sum(put_data.changein_open_interest) as put_chg_oi
+	, sum(put_data.total_buy_quantity) as put_total_buy, sum(put_data.total_sell_quantity) as put_total_sell
+from (
+select *
+from bank_nifty_option_historical_data
+where trade_date = '2026-12-24'
+and option_type = 1) as call_data,
+(
+select *
+from bank_nifty_option_historical_data
+where trade_date = '2026-12-24'
+and option_type = 2) as put_data
+where call_data.uuid=put_data.uuid
+and call_data.strike_price =put_data.strike_price
+--and call_data.uuid='0011261c-7f80-48e4-887b-3947aa0ec3ec'
+group by call_data.uuid
+order by trade_time
+) as oi_trend

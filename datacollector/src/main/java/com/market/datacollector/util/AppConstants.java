@@ -23,4 +23,8 @@ public class AppConstants {
 
     public static final String INDEX_NIFTY_50 = "NIFTY 50";
 
+    //Trend Key
+    public static final String TREND_CURRENT_OPTION_OI = "CURRENT_OPTION_OI";
+    public static final String TREND_HISTORICAL_OPTION_CHANGE_OI = "HISTORICAL_OPTION_CHANGE_OI";
+
 }
